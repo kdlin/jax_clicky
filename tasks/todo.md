@@ -5,10 +5,11 @@ Only paid pieces: Claude API + ElevenLabs. Decided 2026-12-05.
 
 ## Decisions (locked)
 - Language: Swift fork (not a Jax Voice / Tauri rewrite).
-- Voice in: local Whisper via WhisperKit. Apple Speech (already in repo) is the fallback.
-- Voice out: ElevenLabs (`eleven_flash_v2_5`, as upstream).
-- Keys: Anthropic + ElevenLabs keys in macOS Keychain. No Cloudflare Worker.
+- Brain (2026-12-05): **Max plan via a persistent Claude Code session** (`claude -p --input-format stream-json`), default. **Direct Claude API** as an optional toggle / rate-limit fallback (key in Keychain).
+- Voice in: local Whisper via WhisperKit. Apple Speech (in repo, now the default) is the fallback.
+- Voice out: **toggle**. macOS voices default ($0), ElevenLabs optional (key in Keychain).
 - v1 scope: original parity (hotkey, screen + voice, spoken answer, cursor pointing).
+- Goal: $0 beyond the Max plan in the default configuration.
 
 ## Rules
 - Never run `xcodebuild` from the terminal. It resets TCC permissions. Build with Cmd+R in Xcode.
@@ -25,13 +26,18 @@ Only paid pieces: Claude API + ElevenLabs. Decided 2026-12-05.
 - [ ] Open `leanring-buddy.xcodeproj`, set signing team, Cmd+R.
 - [ ] Done when: menu bar icon appears and the app asks for mic / screen / accessibility.
 
-## Stage 2: Remove the Worker, keys in Keychain
-- [ ] Add a Keychain helper + a key-entry field in the panel.
-- [ ] `ClaudeAPI.swift`: call `api.anthropic.com/v1/messages` directly (x-api-key, anthropic-version headers).
-- [ ] `ElevenLabsTTSClient.swift`: call ElevenLabs directly.
-- [ ] Update default models: `claude-sonnet-4-6` -> `claude-sonnet-5-5`, Opus toggle -> `claude-opus-5-5` (ClaudeAPI.swift:17, CompanionManager.swift:111, CompanionPanelView.swift:610-611).
-- [ ] Set `VoiceTranscriptionProvider` = Apple Speech for now.
-- [ ] Done when: hotkey question gets a spoken answer with zero Worker calls.
+## Stage 2: Max-plan brain + toggles
+- [ ] `ClaudeCodeSession.swift`: one long-running `claude` Process (absolute path, arg array, never a shell).
+      Flags (tested 2026-12-05, Claude Code 2.1.332): `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --model <sonnet|opus> --effort low --system-prompt <clicky prompt>`.
+      Do NOT use `--bare` (refuses OAuth, so no Max).
+- [ ] Parse `stream_event` text_delta for streaming; `result` ends a turn. Restart session every 10 exchanges.
+- [ ] Resolve and validate the `claude` binary path once (GUI apps have no shell PATH). Clear error if missing / logged out.
+- [ ] Brain toggle in panel: Max (Claude Code) | API. API path: direct HTTPS to api.anthropic.com, key from Keychain, model allowlist, `max_tokens` caps.
+- [ ] Voice toggle: macOS `AVSpeechSynthesizer` (default) | ElevenLabs (key in Keychain, voice ID validated `^[A-Za-z0-9]+$`).
+- [ ] Update API-path default models to `claude-sonnet-5-5` / `claude-opus-5-5`.
+- [ ] Remove dead code: OpenAIAPI.swift, OpenAIAudioTranscriptionProvider.swift, ElementLocationDetector.swift.
+- [ ] Security re-sweep + regression check after each change.
+- [ ] Done when: hotkey question gets a spoken answer on Max with zero API calls (verify with `nettop`).
 
 ## Stage 3: Privacy cleanup (security baseline, branch fix/security-baseline, 2026-12-05)
 - [x] Remove PostHog + onboarding email form (FormSpark).
