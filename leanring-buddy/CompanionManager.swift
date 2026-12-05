@@ -67,9 +67,10 @@ final class CompanionManager: ObservableObject {
     // Response text is now displayed inline on the cursor overlay via
     // streamingResponseText, so no separate response overlay manager is needed.
 
-    /// Base URL for the Cloudflare Worker proxy. All API requests route
-    /// through this so keys never ship in the app binary.
-    private static let workerBaseURL = "https://your-worker-name.your-subdomain.workers.dev"
+    /// Fails closed until direct Keychain-backed API calls land. The upstream
+    /// placeholder (*.workers.dev) resolves to Cloudflare, so a stranger could
+    /// claim that name and receive screenshots. The .invalid TLD never resolves.
+    private static let workerBaseURL = "https://api-not-configured.invalid"
 
     private lazy var claudeAPI: ClaudeAPI = {
         return ClaudeAPI(proxyURL: "\(Self.workerBaseURL)/chat", model: selectedModel)
